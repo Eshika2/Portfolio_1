@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import { LINKS, PROJECTS, WORK, STACK, LEARNING } from "./data";
+import { useEffect, useRef, useState } from "react";
+import { ME, PROJECTS, CATS, WORK, STACK } from "./data";
 
+const GH = "https://github.com/Eshika2/";
 const GLYPHS = "!<>-_/[]{}=+*^?#01";
+const ROLES = ["backend APIs", "real-time games", "Laravel systems", "ML experiments"];
 
 function Scramble({ text }) {
   const [out, setOut] = useState(text);
@@ -18,123 +20,177 @@ function Scramble({ text }) {
   return <>{out}</>;
 }
 
-const RESPONSE = `{
-  "name": "Eshika Dissanayaka",
-  "role": "Associate Backend Developer",
-  "company": "Aventure IT Solutions",
-  "works_with": ["Laravel", "MySQL", "Node.js", "React"],
-  "location": "Matugama, Sri Lanka",
-  "status": 200
-}`;
-
-function Terminal() {
-  const [n, setN] = useState(0);
+function Typed() {
+  const [t, setT] = useState("");
   useEffect(() => {
-    const start = setTimeout(() => {
-      const id = setInterval(() => setN((v) => (v >= RESPONSE.length ? v : v + 2)), 22);
-      return () => clearInterval(id);
-    }, 900);
-    return () => clearTimeout(start);
+    let w = 0, i = 0, del = false, id;
+    const step = () => {
+      i += del ? -1 : 1;
+      setT(ROLES[w].slice(0, i));
+      let d = del ? 35 : 70;
+      if (!del && i === ROLES[w].length) { del = true; d = 1400; }
+      else if (del && i === 0) { del = false; w = (w + 1) % ROLES.length; d = 300; }
+      id = setTimeout(step, d);
+    };
+    id = setTimeout(step, 900);
+    return () => clearTimeout(id);
   }, []);
-  const shown = RESPONSE.slice(0, n);
-  const html = shown
-    .replace(/"([a-z_]+)":/g, '<i class="k">"$1"</i>:')
-    .replace(/: (\d+)/g, ': <i class="n">$1</i>');
-  return (
-    <div className="term" aria-label="API response describing Eshika">
-      <div className="req">GET /developers/eshika</div>
-      <pre dangerouslySetInnerHTML={{ __html: html + (n < RESPONSE.length ? '<b class="caret"></b>' : "") }} />
-    </div>
-  );
+  return <>{t}<span className="caret" /></>;
 }
 
-function Project({ p }) {
-  const [open, setOpen] = useState(false);
+function Count({ to }) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    let s, raf;
+    const run = (t) => {
+      s = s ?? t;
+      const k = Math.min((t - s) / 1600, 1);
+      setV(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(run);
+    };
+    raf = requestAnimationFrame(run);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return v;
+}
+
+function NodeField() {
+  const ref = useRef();
+  useEffect(() => {
+    const c = ref.current, x = c.getContext("2d");
+    let w, h, pts, raf, m = { x: -999, y: -999 };
+    const init = () => {
+      w = c.width = c.offsetWidth; h = c.height = c.offsetHeight;
+      pts = Array.from({ length: Math.min(90, (w / 14) | 0) }, () => ({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4 }));
+    };
+    const tick = () => {
+      x.clearRect(0, 0, w, h);
+      for (const p of pts) {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+        const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) || 1;
+        if (d < 140) { p.x += (dx / d) * 1.6; p.y += (dy / d) * 1.6; }
+        x.fillStyle = "#c084fc"; x.fillRect(p.x - 1, p.y - 1, 2.5, 2.5);
+      }
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+        const d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
+        if (d < 120) { x.strokeStyle = `rgba(168,85,247,${(1 - d / 120) * 0.5})`; x.beginPath(); x.moveTo(pts[i].x, pts[i].y); x.lineTo(pts[j].x, pts[j].y); x.stroke(); }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const mv = (e) => { const r = c.getBoundingClientRect(); m = { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    init(); tick();
+    addEventListener("resize", init); addEventListener("pointermove", mv);
+    return () => { cancelAnimationFrame(raf); removeEventListener("resize", init); removeEventListener("pointermove", mv); };
+  }, []);
+  return <canvas ref={ref} className="field" aria-hidden="true" />;
+}
+
+function Cursor() {
+  const ref = useRef();
+  useEffect(() => {
+    let x = 0, y = 0, cx = 0, cy = 0, raf;
+    const root = document.documentElement.style;
+    const mv = (e) => {
+      x = e.clientX; y = e.clientY;
+      ref.current.classList.toggle("big", !!e.target.closest("a,button,.card"));
+      root.setProperty("--x", x + "px"); root.setProperty("--y", y + "px");
+    };
+    const loop = () => {
+      cx += (x - cx) * 0.18; cy += (y - cy) * 0.18;
+      ref.current.style.transform = `translate(${cx}px,${cy}px)`;
+      raf = requestAnimationFrame(loop);
+    };
+    addEventListener("pointermove", mv); loop();
+    return () => { removeEventListener("pointermove", mv); cancelAnimationFrame(raf); };
+  }, []);
+  return <div ref={ref} className="cur"><i /></div>;
+}
+
+function Card({ p, i }) {
+  const ref = useRef();
+  const move = (e) => {
+    const r = ref.current.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    const s = ref.current.style;
+    s.setProperty("--mx", x * 100 + "%"); s.setProperty("--my", y * 100 + "%");
+    s.transform = `perspective(900px) rotateY(${(x - 0.5) * 9}deg) rotateX(${(0.5 - y) * 9}deg) translateZ(0)`;
+  };
   return (
-    <div className={`row ${open ? "open" : ""}`}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span className="rname">{p.name}</span>
-        <span className="rkind">{p.kind}</span>
-        <span className="plus" aria-hidden="true" />
-      </button>
-      <div className="more"><div>
-        <p>{p.text}</p>
-        <small>{p.stack}</small>
-      </div></div>
-    </div>
+    <article ref={ref} className="card" style={{ "--i": i }} onPointerMove={move} onPointerLeave={() => (ref.current.style.transform = "")}>
+      <span className="tag">{p.cat}{p.private ? ", private" : ""}</span>
+      <h3>{p.name}</h3>
+      <p>{p.text}</p>
+      <small>{p.stack}</small>
+      {p.repos && !p.private && (
+        <div className="links">{p.repos.map((r) => <a key={r} href={GH + r} target="_blank" rel="noreferrer">{r}</a>)}</div>
+      )}
+    </article>
   );
 }
 
 export default function Page() {
-  useEffect(() => {
-    const move = (e) => {
-      document.documentElement.style.setProperty("--x", e.clientX + "px");
-      document.documentElement.style.setProperty("--y", e.clientY + "px");
-    };
-    window.addEventListener("pointermove", move);
-    return () => window.removeEventListener("pointermove", move);
-  }, []);
-
+  const [tab, setTab] = useState("All");
+  const list = PROJECTS.filter((p) => tab === "All" || p.cat === tab);
   return (
     <>
+      <Cursor />
       <header className="nav">
-        <a href="#top">Eshika</a>
+        <a href="#top" className="logo">ED</a>
         <nav>
-          <a href="#work">Work</a>
           <a href="#projects">Projects</a>
-          <a href="#contact">Contact</a>
+          <a href="#work">Experience</a>
+          <a href="#contact" className="hire">Hire me</a>
         </nav>
       </header>
       <main id="top">
         <section className="hero">
-          <h1><Scramble text="Eshika" /><br /><Scramble text="Dissanayaka" /></h1>
-          <p className="lede">I build the servers, databases and APIs that apps run on. Laravel by day, Node.js and React when a project needs them.</p>
-          <Terminal />
-        </section>
-
-        <section id="about" className="split">
-          <h2>What I care about</h2>
-          <p>APIs that are secure and boring to maintain: clear schemas, sensible middleware, predictable responses. I like working in short Scrum sprints, and I like fixing production problems at the root.</p>
-        </section>
-
-        <section id="work" className="split">
-          <h2>Experience</h2>
-          <div>
-            {WORK.map((w) => (
-              <article key={w.role} className="job">
-                <h3>{w.role}</h3>
-                <time>{w.when}</time>
-                <p className="co">Aventure IT Solutions (Pvt) Ltd.</p>
-                <ul>{w.points.map((x) => <li key={x}>{x}</li>)}</ul>
-              </article>
-            ))}
+          <NodeField />
+          <div className="inner">
+            <p className="sub">Associate Backend Developer at Aventure IT Solutions</p>
+            <h1><Scramble text="Eshika" /><br /><Scramble text="Dissanayake" /></h1>
+            <p className="role">I build <b><Typed /></b></p>
+            <div className="cta"><a className="btn" href="#projects">See my projects</a><a className="btn ghost" href={ME.github} target="_blank" rel="noreferrer">GitHub</a></div>
           </div>
+        </section>
+
+        <div className="marq" aria-hidden="true"><div>{[...STACK, ...STACK].map((s, i) => <span key={i}>{s}</span>)}</div></div>
+
+        <section className="stats">
+          <div><b><Count to={69} /></b><span>GitHub repositories</span></div>
+          <div><b><Count to={247} /></b><span>contributions in the last year</span></div>
+          <div><b><Count to={PROJECTS.length} /></b><span>projects explained below</span></div>
+          <div><b><Count to={10} /></b><span>stars on GitHub</span></div>
         </section>
 
         <section id="projects">
           <h2>Projects</h2>
-          <p className="hint">Tap a project to open it.</p>
-          {PROJECTS.map((p) => <Project key={p.name} p={p} />)}
+          <p className="intro">Real-time games, ERP backends, ML research and a few full stack apps. Filter by type, and open any repo from its card.</p>
+          <div className="tabs">{["All", ...CATS].map((c) => (
+            <button key={c} className={tab === c ? "on" : ""} onClick={() => setTab(c)}>{c}</button>
+          ))}</div>
+          <div className="grid" key={tab}>{list.map((p, i) => <Card key={p.name} p={p} i={i} />)}</div>
         </section>
 
-        <section className="split">
-          <h2>Tools</h2>
-          <dl>
-            {STACK.map(([k, v]) => (<div key={k}><dt>{k}</dt><dd>{v}</dd></div>))}
-          </dl>
-        </section>
-
-        <section className="split">
-          <h2>Learning</h2>
-          <ul className="plain">{LEARNING.map((x) => <li key={x}>{x}</li>)}</ul>
+        <section id="work">
+          <h2>Experience</h2>
+          <div className="tl">{WORK.map((w) => (
+            <div key={w.role}><h3>{w.role}</h3><time>{w.when}, Aventure IT Solutions</time><p>{w.text}</p></div>
+          ))}</div>
         </section>
 
         <section id="contact" className="contact">
-          <h2>Got something to build?</h2>
-          <a className="mail" href={`mailto:${LINKS.email}`}>{LINKS.email}</a>
-          <p className="soc"><a href={LINKS.github}>GitHub</a><a href={LINKS.linkedin}>LinkedIn</a></p>
+          <h2>Let's build something.</h2>
+          <a className="mail" href={`mailto:${ME.email}`}>{ME.email}</a>
+          <p className="soc">
+            <a href={ME.github} target="_blank" rel="noreferrer">GitHub</a>
+            <a href={ME.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
+            <a href={ME.instagram} target="_blank" rel="noreferrer">Instagram</a>
+            <a href={ME.facebook} target="_blank" rel="noreferrer">Facebook</a>
+          </p>
         </section>
-        <footer>Eshika Dissanayaka, Sri Lanka</footer>
+        <footer>Eshika Dissanayake, Matugama, Sri Lanka</footer>
       </main>
     </>
   );
